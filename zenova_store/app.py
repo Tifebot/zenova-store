@@ -523,8 +523,6 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _populate_apps(self, query: str, category: str = "") -> None:
         self._clear_flow(self.results)
-        needle = query.casefold().strip()
-        selected_category = category.casefold().strip()
         apps = [
             app for app in filter_apps(self._apps, query, category)
             if app.download_url
