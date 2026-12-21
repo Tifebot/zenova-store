@@ -19,6 +19,10 @@ class PackagingMetadataTests(unittest.TestCase):
         self.assertEqual(entry["X-GNOME-Application-ID"], "name.zenova.Store")
         self.assertFalse(Path("debian/zenova-store.desktop").exists())
 
+    def test_svg_icon_loader_is_installed(self) -> None:
+        control = Path("debian/control").read_text(encoding="utf-8")
+        self.assertIn("librsvg2-common", control)
+
     def test_all_online_zenova_apps_have_bundled_valid_icons(self) -> None:
         packages = (
             "zenova-hello",
