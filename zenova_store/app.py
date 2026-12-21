@@ -492,15 +492,32 @@ class StoreWindow(Adw.ApplicationWindow):
 
         if app.download_url:
             installed = package_installed(app.package)
-            action = Gtk.Button(label="Remove" if installed else "Get")
-            action.add_css_class("destructive-action" if installed else "suggested-action")
+            if installed:
+                action = Gtk.Button(label="Open")
+                action.connect("clicked", self._open_app, app)
+            else:
+                action = Gtk.Button(label="Get")
+                action.add_css_class("suggested-action")
+                action.connect("clicked", self._start_app_action, app)
             action.add_css_class("app-row-button")
             action.set_size_request(54, 30)
-            action.connect("clicked", self._start_app_action, app)
             actions.append(action)
 
         row.append(actions)
         return row
+
+    def _open_app(self, _button: Gtk.Button, app: App) -> None:
+        """Launch an installed application through its registered desktop entry."""
+        desktop_app = Gio.DesktopAppInfo.new(f"{app.app_id}.desktop")
+        if desktop_app is None:
+            self.catalogue_status.set_text(
+                f"Could not find the desktop launcher for {app.name}."
+            )
+            return
+        try:
+            desktop_app.launch([], None)
+        except GLib.Error as exc:
+            self.catalogue_status.set_text(f"Could not open {app.name}: {exc}")
 
     def _populate_apps(self, query: str, category: str = "") -> None:
         self._clear_flow(self.results)
