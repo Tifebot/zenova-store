@@ -12,7 +12,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
-from .catalog import App, search_apps
+from .catalog import App, load_catalogue
 from .transactions import (
     execute_install, execute_remove, package_installed,
     prepare_install, prepare_remove,
@@ -39,6 +39,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.set_decorated(True)
         self._apps: list[App] = []
         self._installed_packages: set[str] = set()
+        self._catalogue_error = ""
         self._active_category = ""
         self._transaction_busy = False
 
@@ -258,9 +259,21 @@ class StoreWindow(Adw.ApplicationWindow):
             "Install new software available for Zenova OS.",
         ))
 
-        self.catalogue_status = Gtk.Label(label="Loading the local software catalogue…", xalign=0)
+        status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.catalogue_spinner = Gtk.Spinner()
+        self.catalogue_spinner.start()
+        status_row.append(self.catalogue_spinner)
+        self.catalogue_status = Gtk.Label(label="Loading the online software catalogue…", xalign=0)
+        self.catalogue_status.set_hexpand(True)
+        self.catalogue_status.set_ellipsize(Pango.EllipsizeMode.END)
         self.catalogue_status.add_css_class("dim-label")
-        page.append(self.catalogue_status)
+        status_row.append(self.catalogue_status)
+        self.retry_button = Gtk.Button(label="Retry")
+        self.retry_button.add_css_class("flat")
+        self.retry_button.set_visible(False)
+        self.retry_button.connect("clicked", lambda *_: self._refresh_catalogue())
+        status_row.append(self.retry_button)
+        page.append(status_row)
 
         self.results = Gtk.FlowBox()
         self.results.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -354,6 +367,8 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _refresh_catalogue(self) -> None:
         self.catalogue_status.set_text("Refreshing local and Zenova online catalogues…")
+        self.catalogue_spinner.start()
+        self.retry_button.set_visible(False)
         threading.Thread(target=self._load_catalogue_worker, daemon=True).start()
 
     @staticmethod
@@ -361,20 +376,24 @@ class StoreWindow(Adw.ApplicationWindow):
         return app.package.startswith("zenova-") or app.app_id.startswith("name.zenova.")
 
     def _load_catalogue_worker(self) -> None:
-        apps = search_apps()
-        installed = {
-            app.package for app in apps
-            if app.package and self._is_zenova_app(app) and package_installed(app.package)
-        }
-        GLib.idle_add(self._catalogue_loaded, apps, installed)
+        try:
+            apps, error = load_catalogue()
+            installed = {
+                app.package for app in apps
+                if app.package and self._is_zenova_app(app) and package_installed(app.package)
+            }
+        except Exception as exc:
+            apps, installed, error = [], set(), f"{type(exc).__name__}: {exc}"
+        GLib.idle_add(self._catalogue_loaded, apps, installed, error)
 
-    def _catalogue_loaded(self, apps: list[App], installed: set[str]):
+    def _catalogue_loaded(
+        self, apps: list[App], installed: set[str], error: str = ""
+    ):
         self._apps = apps
         self._installed_packages = installed
-        self.catalogue_status.set_text(
-            f"{sum(1 for app in self._apps if app.download_url and app.package not in installed)} "
-            "installable applications available"
-        )
+        self._catalogue_error = error
+        self.catalogue_spinner.stop()
+        self.retry_button.set_visible(bool(error))
         self._populate_apps(self.search_entry.get_text())
         self._populate_categories()
         self._populate_installed()
@@ -484,7 +503,12 @@ class StoreWindow(Adw.ApplicationWindow):
                 item.casefold() for item in app.categories
             })
         ]
-        if self._active_category:
+        if self._catalogue_error:
+            self.catalogue_status.set_text(
+                f"Online catalogue unavailable: {self._catalogue_error}. "
+                f"Showing {len(apps)} locally available matches."
+            )
+        elif self._active_category:
             self.catalogue_status.set_text(
                 f"{len(apps)} applications in {self._active_category}"
             )
@@ -499,8 +523,13 @@ class StoreWindow(Adw.ApplicationWindow):
             icon = Gtk.Image.new_from_icon_name("system-search-symbolic")
             icon.set_pixel_size(40)
             empty.append(icon)
+            empty_message = (
+                "The online catalogue could not be loaded. Check your connection and retry."
+                if self._catalogue_error else
+                "No matching applications found"
+            )
             label = Gtk.Label(
-                label="No matching applications found",
+                label=empty_message,
                 wrap=True,
                 justify=Gtk.Justification.CENTER,
             )
