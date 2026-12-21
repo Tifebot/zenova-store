@@ -178,17 +178,20 @@ def load_online_apps(timeout: int = 8) -> list[App]:
     return result
 
 
-def search_apps(query: str = "", category: str = "") -> list[App]:
-    """Search local AppStream plus the separately verified Zenova online feed."""
-    needle = query.casefold().strip()
-    selected_category = category.casefold().strip()
+def load_catalogue() -> tuple[list[App], str]:
+    """Merge local AppStream and the verified online feed, retaining feed errors."""
     local = {app.app_id: app for app in iter_catalogue()}
+    error = ""
     try:
         online = load_online_apps()
-    except (OSError, ValueError, json.JSONDecodeError, TimeoutError):
+        if not online:
+            error = "The online release contains no valid installable applications."
+    except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
         online = []
-    # Keep local AppStream metadata authoritative, while retaining the online
-    # download descriptor for the same app so an installed app can be removed.
+        error = f"{type(exc).__name__}: {exc}"
+
+    # Local AppStream remains authoritative for display metadata. Online
+    # descriptors provide verified download URLs and versions for transactions.
     for app in online:
         if app.app_id in local:
             existing = local[app.app_id]
@@ -200,8 +203,17 @@ def search_apps(query: str = "", category: str = "") -> list[App]:
             )
         else:
             local[app.app_id] = app
+
+    return sorted(local.values(), key=lambda app: app.name.casefold()), error
+
+
+def search_apps(query: str = "", category: str = "") -> list[App]:
+    """Search local AppStream plus the separately verified Zenova online feed."""
+    needle = query.casefold().strip()
+    selected_category = category.casefold().strip()
+    apps, _error = load_catalogue()
     matches = []
-    for app in local.values():
+    for app in apps:
         haystack = " ".join((app.app_id, app.name, app.summary, app.package)).casefold()
         if needle and needle not in haystack:
             continue
@@ -210,4 +222,4 @@ def search_apps(query: str = "", category: str = "") -> list[App]:
         }:
             continue
         matches.append(app)
-    return sorted(matches, key=lambda app: app.name.casefold())
+    return matches
