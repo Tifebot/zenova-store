@@ -31,7 +31,20 @@ jobs:
             python3-setuptools
 
       - name: Compile Python modules
-        run: python3 -m compileall -q zenova_store tests
+        run: |
+          python3 -m compileall -q zenova_store tests
+          python3 -m py_compile zenova-care-app/usr/lib/python3/dist-packages/zenova_care.py
+          python3 -m compileall -q zenova-gallery-app/usr/lib/zenova-gallery/zenova_gallery
+
+      - name: Build and inspect Zenova Care and Wallpapers packages
+        run: |
+          chmod 0755 zenova-care-app/usr/bin/zenova-care zenova-gallery-app/usr/bin/zenova-gallery zenova-gallery-app/usr/bin/zenova-wallpapers
+          dpkg-deb --build --root-owner-group zenova-care-app /tmp/zenova-care.deb
+          dpkg-deb --build --root-owner-group zenova-gallery-app /tmp/zenova-wallpapers.deb
+          test "$(dpkg-deb -f /tmp/zenova-care.deb Package)" = "zenova-care"
+          test "$(dpkg-deb -f /tmp/zenova-wallpapers.deb Package)" = "zenova-wallpapers"
+          dpkg-deb --contents /tmp/zenova-care.deb
+          dpkg-deb --contents /tmp/zenova-wallpapers.deb
 
       - name: Run catalogue unit tests
         run: python3 -m unittest discover -s tests -v

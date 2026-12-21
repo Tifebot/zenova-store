@@ -1,4 +1,4 @@
-"""GTK4/Libadwaita interface for Zenova Gallery."""
+"""GTK4/Libadwaita interface for Zenova Wallpapers."""
 import threading
 
 import gi
@@ -21,7 +21,7 @@ def background(work, done):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Zenova Gallery", default_width=980, default_height=640)
+        super().__init__(application=app, title="Zenova Wallpapers", default_width=980, default_height=640)
         self.items = []
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         header = Adw.HeaderBar()
@@ -119,6 +119,6 @@ class Window(Adw.ApplicationWindow):
 
 
 def main():
-    app = Adw.Application(application_id="name.zenova.Gallery")
+    app = Adw.Application(application_id="name.zenova.Wallpapers")
     app.connect("activate", lambda a: (a.get_active_window() or Window(a)).present())
     return app.run(None)

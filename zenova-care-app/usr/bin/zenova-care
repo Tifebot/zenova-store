@@ -1,0 +1,3 @@
+#!/usr/bin/python3
+from zenova_care import main
+raise SystemExit(main())

@@ -1,0 +1,10 @@
+Package: zenova-care
+Version: 1.0.0
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: Zenova OS <packages@zenova.invalid>
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Description: System maintenance and diagnostics for Zenova
+ Review storage, battery telemetry and startup applications.
+ Safely clean the current user's cache and export a system report.

@@ -80,9 +80,9 @@ window {
 .card.app-card {
   background: linear-gradient(145deg, #1b203b, #171b32);
   border: 1px solid rgba(155, 155, 220, 0.16);
-  border-radius: 17px;
-  padding: 15px;
-  min-height: 190px;
+  border-radius: 14px;
+  padding: 12px;
+  min-height: 126px;
 }
 .app-card:hover {
   border-color: rgba(145, 112, 255, 0.55);
@@ -94,7 +94,10 @@ window {
 .app-card-title {
   color: #f7f6ff;
   font-weight: 700;
+  font-size: 14px;
 }
+.app-card button { min-height: 30px; padding: 4px 12px; border-radius: 12px; }
+.app-card .dim-label { font-size: 12px; }
 .category-tile {
   background: linear-gradient(135deg, #28205f, #1b376e);
   color: #f5f4ff;

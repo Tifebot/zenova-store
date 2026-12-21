@@ -1,3 +1,11 @@
+zenova-store (0.1.7) unstable; urgency=medium
+
+  * Add Zenova Care with safe cleanup, battery and startup tools, and exportable reports.
+  * Rebrand Zenova Gallery as Zenova Wallpapers in the Store.
+  * Reduce application cards to a compact App Store-inspired layout.
+
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 16:30:00 +0100
+
 zenova-store (0.1.6) unstable; urgency=medium
 
   * Show only verified, not-yet-installed applications in Discover.

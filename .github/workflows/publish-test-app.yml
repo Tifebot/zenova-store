@@ -7,6 +7,8 @@ on:
     paths:
       - "test-app/**"
       - "zenova-notes-app/**"
+      - "zenova-care-app/**"
+      - "zenova-gallery-app/**"
       - ".github/workflows/publish-test-app.yml"
   workflow_dispatch:
 
@@ -27,8 +29,12 @@ jobs:
           mkdir -p dist
           chmod 0755 test-app/usr/bin/zenova-hello
           chmod 0755 zenova-notes-app/usr/bin/zenova-notes
+          chmod 0755 zenova-care-app/usr/bin/zenova-care
+          chmod 0755 zenova-gallery-app/usr/bin/zenova-gallery zenova-gallery-app/usr/bin/zenova-wallpapers
           dpkg-deb --build --root-owner-group test-app dist/zenova-hello_0.1.0_all.deb
           dpkg-deb --build --root-owner-group zenova-notes-app dist/zenova-notes_1.0.0_all.deb
+          dpkg-deb --build --root-owner-group zenova-care-app dist/zenova-care_1.0.0_all.deb
+          dpkg-deb --build --root-owner-group zenova-gallery-app dist/zenova-wallpapers_1.0.0_all.deb
           for package in dist/*.deb; do
             dpkg-deb --info "$package"
             dpkg-deb --contents "$package"
@@ -38,12 +44,17 @@ jobs:
           test "$(dpkg-deb -f dist/zenova-notes_1.0.0_all.deb Package)" = "zenova-notes"
           test "$(dpkg-deb -f dist/zenova-notes_1.0.0_all.deb Version)" = "1.0.0"
           test "$(dpkg-deb -f dist/zenova-notes_1.0.0_all.deb Architecture)" = "all"
+          test "$(dpkg-deb -f dist/zenova-care_1.0.0_all.deb Package)" = "zenova-care"
+          test "$(dpkg-deb -f dist/zenova-wallpapers_1.0.0_all.deb Package)" = "zenova-wallpapers"
           python3 - <<'PY'
           import ast
           from pathlib import Path
           for path in Path("zenova-notes-app/usr/lib/zenova-notes/zenova_notes").glob("*.py"):
               ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
           ast.parse(Path("zenova-notes-app/usr/bin/zenova-notes").read_text(), filename="zenova-notes")
+          ast.parse(Path("zenova-care-app/usr/lib/python3/dist-packages/zenova_care.py").read_text(), filename="zenova-care")
+          ast.parse(Path("zenova-care-app/usr/bin/zenova-care").read_text(), filename="zenova-care-launcher")
+          ast.parse(Path("zenova-gallery-app/usr/bin/zenova-wallpapers").read_text(), filename="zenova-wallpapers-launcher")
           PY
           mkdir -p dist/catalogue
           cat > dist/catalog.json <<'JSON'
@@ -71,6 +82,18 @@ jobs:
                 "categories": ["Office", "Utility"],
                 "icon": "name.zenova.Notes",
                 "asset": "zenova-notes_1.0.0_all.deb"
+              },
+              {
+                "name": "Zenova Care", "app_id": "name.zenova.Care", "package": "zenova-care", "version": "1.0.0",
+                "summary": "Storage cleanup, battery health, startup apps and system reports",
+                "description": "Review storage, inspect battery telemetry, manage startup applications, safely clean the current user's cache and export a diagnostic report.",
+                "categories": ["System", "Utility"], "icon": "name.zenova.Care", "asset": "zenova-care_1.0.0_all.deb"
+              },
+              {
+                "name": "Zenova Wallpapers", "app_id": "name.zenova.Wallpapers", "package": "zenova-wallpapers", "version": "1.0.0",
+                "summary": "Browse, download and apply Dark and Light wallpapers",
+                "description": "Browse a curated wallpaper collection, filter by Dark or Light, download images with checksum verification, and apply desktop or lock-screen backgrounds.",
+                "categories": ["Graphics", "Utility"], "icon": "preferences-desktop-wallpaper", "asset": "zenova-wallpapers_1.0.0_all.deb"
               }
             ]
           }
@@ -85,10 +108,10 @@ jobs:
         run: |
           set -euo pipefail
           TAG="zenova-store-apps-test"
-          NOTES="Zenova Store application catalogue prerelease. Includes Zenova Hello (safe Store test app) and Zenova Notes (offline local notes). This is a Store app feed, not an OS component update."
+          NOTES="Zenova Store application catalogue prerelease. Includes Zenova Hello, Zenova Notes, Zenova Care and Zenova Wallpapers. This is a Store app feed, not an OS component update."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/zenova-hello_0.1.0_all.deb dist/zenova-notes_1.0.0_all.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/*.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
           else
-            gh release create "$TAG" dist/zenova-hello_0.1.0_all.deb dist/zenova-notes_1.0.0_all.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
+            gh release create "$TAG" dist/*.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
           fi

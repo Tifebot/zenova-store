@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Zenova Care
+Comment=Storage cleanup, battery health and system diagnostics
+Exec=zenova-care
+Icon=name.zenova.Care
+Terminal=false
+Type=Application
+Categories=System;Utility;
+StartupNotify=true

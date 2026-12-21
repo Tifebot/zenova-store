@@ -1,9 +1,11 @@
-Package: zenova-gallery
-Version: 0.2.0
+Package: zenova-wallpapers
+Version: 1.0.0
 Section: graphics
 Priority: optional
 Architecture: all
 Maintainer: Zenova OS <packages@zenova.invalid>
 Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, gsettings-desktop-schemas
+Breaks: zenova-gallery (<< 1.0.0)
+Replaces: zenova-gallery (<< 1.0.0)
 Description: Download and apply Zenova wallpapers
  Browse, download and set wallpapers. Downloads work offline.

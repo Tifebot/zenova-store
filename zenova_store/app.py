@@ -414,12 +414,12 @@ class StoreWindow(Adw.ApplicationWindow):
         card.set_margin_bottom(8)
         card.set_margin_start(8)
         card.set_margin_end(8)
-        card.set_size_request(190, 190)
+        card.set_size_request(220, 132)
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         icon_name = app.icon if app.icon and "/" not in app.icon else "application-x-executable"
         icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(52)
+        icon.set_pixel_size(44)
         icon.set_valign(Gtk.Align.START)
         icon.add_css_class("app-card-icon")
         top.append(icon)
@@ -435,14 +435,14 @@ class StoreWindow(Adw.ApplicationWindow):
         summary_text = app.summary or "No description is available in the catalogue."
         summary = Gtk.Label(label=summary_text, xalign=0, yalign=0, wrap=True)
         summary.add_css_class("dim-label")
-        summary.set_lines(3)
+        summary.set_lines(2)
         summary.set_ellipsize(Pango.EllipsizeMode.END)
-        summary.set_vexpand(True)
+        summary.set_vexpand(False)
         card.append(summary)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         details = Gtk.Button(label="Details")
-        details.set_hexpand(True)
+        details.set_hexpand(False)
         details.connect("clicked", self._show_details, app)
         actions.append(details)
         if app.download_url:
