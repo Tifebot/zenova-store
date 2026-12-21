@@ -406,6 +406,23 @@ class StoreWindow(Adw.ApplicationWindow):
         while child := flow.get_first_child():
             flow.remove(child)
 
+    def _app_icon_widget(self, app: App, size: int) -> Gtk.Image:
+        """Load a bundled Zenova app icon, falling back to the system icon theme."""
+        icon_path = (
+            os.path.join("/usr/share/zenova-store/icons", f"{app.package}.svg")
+            if app.package.startswith("zenova-") else ""
+        )
+        if icon_path and os.path.isfile(icon_path):
+            image = Gtk.Image.new_from_file(icon_path)
+        else:
+            icon_name = (
+                app.icon if app.icon and "/" not in app.icon
+                else "application-x-executable"
+            )
+            image = Gtk.Image.new_from_icon_name(icon_name)
+        image.set_pixel_size(size)
+        return image
+
     def _app_card(self, app: App) -> Gtk.Widget:
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.add_css_class("card")
@@ -417,9 +434,7 @@ class StoreWindow(Adw.ApplicationWindow):
         card.set_size_request(220, 132)
 
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        icon_name = app.icon if app.icon and "/" not in app.icon else "application-x-executable"
-        icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(44)
+        icon = self._app_icon_widget(app, 44)
         icon.set_valign(Gtk.Align.START)
         icon.add_css_class("app-card-icon")
         top.append(icon)
@@ -666,10 +681,7 @@ class StoreWindow(Adw.ApplicationWindow):
         )
         details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         details.set_margin_top(8)
-        app_icon = Gtk.Image.new_from_icon_name(
-            app.icon if app.icon and "/" not in app.icon else "application-x-executable"
-        )
-        app_icon.set_pixel_size(64)
+        app_icon = self._app_icon_widget(app, 64)
         app_icon.set_halign(Gtk.Align.START)
         details.append(app_icon)
 
