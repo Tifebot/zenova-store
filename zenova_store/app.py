@@ -490,15 +490,17 @@ class StoreWindow(Adw.ApplicationWindow):
         details.connect("clicked", self._show_details, app)
         actions.append(details)
 
-        if app.download_url:
-            installed = package_installed(app.package)
-            if installed:
-                action = Gtk.Button(label="Open")
-                action.connect("clicked", self._open_app, app)
-            else:
-                action = Gtk.Button(label="Get")
-                action.add_css_class("suggested-action")
-                action.connect("clicked", self._start_app_action, app)
+        installed = bool(app.package) and package_installed(app.package)
+        if installed:
+            action = Gtk.Button(label="Open")
+            action.connect("clicked", self._open_app, app)
+        elif app.download_url:
+            action = Gtk.Button(label="Get")
+            action.add_css_class("suggested-action")
+            action.connect("clicked", self._start_app_action, app)
+        else:
+            action = None
+        if action is not None:
             action.add_css_class("app-row-button")
             action.set_size_request(54, 30)
             actions.append(action)
