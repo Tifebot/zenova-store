@@ -130,3 +130,40 @@ button.destructive-action {
 scrolledwindow {
   background: transparent;
 }
+
+
+/* Compact application rows */
+.app-row {
+  min-height: 80px;
+  padding: 6px;
+  background: #1a202b;
+  border: 1px solid #343d4b;
+  border-radius: 11px;
+}
+.app-row:hover {
+  background: #202938;
+  border-color: #58677d;
+}
+.app-row-icon {
+  border-radius: 14px;
+}
+.app-row-name {
+  color: #f5f6f8;
+  font-weight: 650;
+}
+.app-row-summary {
+  color: #bdc5d1;
+  font-size: 11px;
+}
+.app-row-category {
+  color: #929eaf;
+  font-size: 10px;
+}
+.app-row-button {
+  min-width: 52px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
+}
