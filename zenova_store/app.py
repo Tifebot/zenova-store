@@ -279,7 +279,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.results.set_selection_mode(Gtk.SelectionMode.NONE)
         self.results.set_homogeneous(True)
         self.results.set_min_children_per_line(1)
-        self.results.set_max_children_per_line(4)
+        self.results.set_max_children_per_line(3)
         self.results.set_row_spacing(14)
         self.results.set_column_spacing(14)
         self.results.set_activate_on_single_click(False)
@@ -443,50 +443,64 @@ class StoreWindow(Adw.ApplicationWindow):
         return image
 
     def _app_card(self, app: App) -> Gtk.Widget:
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        card.add_css_class("card")
-        card.add_css_class("app-card")
-        card.set_margin_top(8)
-        card.set_margin_bottom(8)
-        card.set_margin_start(8)
-        card.set_margin_end(8)
-        card.set_size_request(220, 132)
+        """Build a compact, responsive Store row with clear app actions."""
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        row.add_css_class("app-row")
+        row.set_size_request(280, 80)
+        row.set_hexpand(True)
+        row.set_valign(Gtk.Align.CENTER)
 
-        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        icon = self._app_icon_widget(app, 44)
-        icon.set_valign(Gtk.Align.START)
-        icon.add_css_class("app-card-icon")
-        top.append(icon)
+        icon = self._app_icon_widget(app, 64)
+        icon.set_size_request(64, 64)
+        icon.add_css_class("app-row-icon")
+        row.append(icon)
 
-        name = Gtk.Label(label=app.name, xalign=0, wrap=True)
-        name.add_css_class("heading")
-        name.add_css_class("app-card-title")
-        name.set_hexpand(True)
-        name.set_valign(Gtk.Align.CENTER)
-        top.append(name)
-        card.append(top)
+        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        labels.set_hexpand(True)
+        labels.set_valign(Gtk.Align.CENTER)
 
-        summary_text = app.summary or "No description is available in the catalogue."
-        summary = Gtk.Label(label=summary_text, xalign=0, yalign=0, wrap=True)
-        summary.add_css_class("dim-label")
-        summary.set_lines(2)
+        name = Gtk.Label(label=app.name, xalign=0)
+        name.add_css_class("app-row-name")
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        name.set_single_line_mode(True)
+        labels.append(name)
+
+        summary = Gtk.Label(
+            label=app.summary or "No description available.",
+            xalign=0,
+        )
+        summary.add_css_class("app-row-summary")
         summary.set_ellipsize(Pango.EllipsizeMode.END)
-        summary.set_vexpand(False)
-        card.append(summary)
+        summary.set_single_line_mode(True)
+        labels.append(summary)
 
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        category = Gtk.Label(
+            label=app.categories[0] if app.categories else "Applications",
+            xalign=0,
+        )
+        category.add_css_class("app-row-category")
+        category.set_ellipsize(Pango.EllipsizeMode.END)
+        category.set_single_line_mode(True)
+        labels.append(category)
+        row.append(labels)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         details = Gtk.Button(label="Details")
-        details.set_hexpand(False)
+        details.set_size_request(58, 30)
         details.connect("clicked", self._show_details, app)
         actions.append(details)
+
         if app.download_url:
             installed = package_installed(app.package)
-            action = Gtk.Button(label="Remove" if installed else "Install")
+            action = Gtk.Button(label="Remove" if installed else "Get")
             action.add_css_class("destructive-action" if installed else "suggested-action")
+            action.add_css_class("app-row-button")
+            action.set_size_request(54, 30)
             action.connect("clicked", self._start_app_action, app)
             actions.append(action)
-        card.append(actions)
-        return card
+
+        row.append(actions)
+        return row
 
     def _populate_apps(self, query: str, category: str = "") -> None:
         self._clear_flow(self.results)
