@@ -702,10 +702,9 @@ class StoreWindow(Adw.ApplicationWindow):
         )
         details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         details.set_margin_top(8)
-        app_icon = Gtk.Image.new_from_icon_name(
-            app.icon if app.icon and "/" not in app.icon else "application-x-executable"
-        )
+        app_icon = Gtk.Image()
         app_icon.set_pixel_size(64)
+        self._set_app_icon(app_icon, app)
         app_icon.set_halign(Gtk.Align.START)
         details.append(app_icon)
 
