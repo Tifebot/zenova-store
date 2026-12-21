@@ -8,7 +8,7 @@ Rules-Requires-Root: no
 
 Package: zenova-store
 Architecture: all
-Depends: ${misc:Depends}, ${python3:Depends}, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Depends: ${misc:Depends}, ${python3:Depends}, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, librsvg2-common
 Description: Zenova desktop application store
  Discover applications from the system AppStream catalogue and the Zenova online feed.
  Review and install verified packages with protected APT transactions.
