@@ -207,11 +207,12 @@ def load_catalogue() -> tuple[list[App], str]:
     return sorted(local.values(), key=lambda app: app.name.casefold()), error
 
 
-def search_apps(query: str = "", category: str = "") -> list[App]:
-    """Search local AppStream plus the separately verified Zenova online feed."""
+def filter_apps(
+    apps: Iterable[App], query: str = "", category: str = ""
+) -> list[App]:
+    """Filter catalogue entries without hiding apps that are already installed."""
     needle = query.casefold().strip()
     selected_category = category.casefold().strip()
-    apps, _error = load_catalogue()
     matches = []
     for app in apps:
         haystack = " ".join((app.app_id, app.name, app.summary, app.package)).casefold()
@@ -223,3 +224,9 @@ def search_apps(query: str = "", category: str = "") -> list[App]:
             continue
         matches.append(app)
     return matches
+
+
+def search_apps(query: str = "", category: str = "") -> list[App]:
+    """Search local AppStream plus the separately verified Zenova online feed."""
+    apps, _error = load_catalogue()
+    return filter_apps(apps, query, category)
