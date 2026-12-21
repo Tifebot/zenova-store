@@ -12,7 +12,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
-from .catalog import App, load_catalogue
+from .catalog import App, filter_apps, load_catalogue
 from .transactions import (
     execute_install, execute_remove, package_installed,
     prepare_install, prepare_remove,
@@ -526,15 +526,8 @@ class StoreWindow(Adw.ApplicationWindow):
         needle = query.casefold().strip()
         selected_category = category.casefold().strip()
         apps = [
-            app for app in self._apps
+            app for app in filter_apps(self._apps, query, category)
             if app.download_url
-            and app.package not in self._installed_packages
-            and (not needle or needle in " ".join(
-                (app.app_id, app.name, app.summary, app.package)
-            ).casefold())
-            and (not selected_category or selected_category in {
-                item.casefold() for item in app.categories
-            })
         ]
         if self._catalogue_error:
             self.catalogue_status.set_text(
@@ -581,7 +574,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self._clear_flow(self.category_grid)
         counts: dict[str, int] = {}
         for app in self._apps:
-            if not app.download_url or app.package in self._installed_packages:
+            if not app.download_url:
                 continue
             for category in app.categories:
                 counts[category] = counts.get(category, 0) + 1
