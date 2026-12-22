@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>name.zenova.Files</id><name>Zenova Files</name>
+  <summary>Browse and organise files</summary>
+  <metadata_license>CC0-1.0</metadata_license><project_license>MIT</project_license>
+  <description><p>A lightweight native file manager for Zenova.</p></description>
+  <launchable type="desktop-id">name.zenova.Files.desktop</launchable>
+  <provides><id>name.zenova.Files</id></provides>
+</component>

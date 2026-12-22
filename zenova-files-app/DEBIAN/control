@@ -1,0 +1,9 @@
+Package: zenova-files
+Version: 0.1.0
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: Zenova OS <packages@zenova.invalid>
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Description: Native file manager for Zenova
+ Browse, organise, search and manage files with a modern desktop interface.

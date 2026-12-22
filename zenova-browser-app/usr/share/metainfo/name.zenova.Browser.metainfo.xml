@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>name.zenova.Browser</id><name>Zenova Browser</name>
+  <summary>Browse the web with WebKit</summary>
+  <metadata_license>CC0-1.0</metadata_license><project_license>MIT</project_license>
+  <description><p>A Safari-inspired GTK browser using the WebKitGTK engine.</p></description>
+  <launchable type="desktop-id">name.zenova.Browser.desktop</launchable>
+  <provides><id>name.zenova.Browser</id></provides>
+</component>

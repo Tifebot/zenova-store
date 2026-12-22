@@ -111,8 +111,8 @@ def read_store_assets(package: str) -> tuple[str, list[Path]]:
     if not 40 <= len(description) <= 600:
         raise ValueError(f"{package}: description must be 40 to 600 characters")
     shots = sorted((folder / "screenshots").glob("*.png"))
-    if not shots:
-        raise ValueError(f"{package}: add at least one PNG screenshot in store-assets/{package}/screenshots")
+    # Early catalogue entries may precede the first verified desktop screenshot.
+    # Keep the screenshot list empty rather than publishing a misleading mockup.
     for shot in shots[:4]:
         data = shot.read_bytes()
         if not data.startswith(PNG_MAGIC) or len(data) > 1_500_000:

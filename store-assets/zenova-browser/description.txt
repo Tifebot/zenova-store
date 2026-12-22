@@ -1,0 +1,1 @@
+A modern browser for Zenova, inspired by the clarity of Safari. Browse with tabs, bookmarks, history, downloads and private windows powered by WebKitGTK. A native desktop experience designed for the Zenova ecosystem.

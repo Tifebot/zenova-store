@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Files
+Comment=Browse and organise files
+Exec=zenova-files
+Icon=name.zenova.Files
+Categories=System;Utility;FileManager;
+StartupWMClass=name.zenova.Files
