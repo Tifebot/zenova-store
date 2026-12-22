@@ -505,8 +505,8 @@ class StoreWindow(Adw.ApplicationWindow):
         ]
         if self._catalogue_error:
             self.catalogue_status.set_text(
-                f"Online catalogue unavailable: {self._catalogue_error}. "
-                f"Showing {len(apps)} locally available matches."
+                f"Some catalogues unavailable: {self._catalogue_error}. "
+                f"Showing {len(apps)} available matches."
             )
         elif self._active_category:
             self.catalogue_status.set_text(
@@ -524,7 +524,7 @@ class StoreWindow(Adw.ApplicationWindow):
             icon.set_pixel_size(40)
             empty.append(icon)
             empty_message = (
-                "The online catalogue could not be loaded. Check your connection and retry."
+                "No online catalogue entries could be loaded. Check your connection and retry."
                 if self._catalogue_error else
                 "No matching applications found"
             )
