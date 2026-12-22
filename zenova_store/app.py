@@ -242,7 +242,11 @@ class StoreWindow(Adw.ApplicationWindow):
 
         self.results = Gtk.FlowBox()
         self.results.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.results.set_homogeneous(True)
+        self.results.set_homogeneous(False)
+        self.results.set_hexpand(True)
+        self.results.set_vexpand(True)
+        self.results.set_halign(Gtk.Align.FILL)
+        self.results.set_valign(Gtk.Align.FILL)
         self.results.set_min_children_per_line(1)
         self.results.set_max_children_per_line(3)
         self.results.set_row_spacing(14)
@@ -251,6 +255,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_hexpand(True)
         scroller.set_vexpand(True)
         scroller.set_child(self.results)
         page.append(scroller)
@@ -416,9 +421,12 @@ class StoreWindow(Adw.ApplicationWindow):
         """Build a compact App Store-style card with consistent sizing and actions."""
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.add_css_class("app-row")
-        card.set_size_request(270, 142)
-        card.set_hexpand(False)
+        # Let FlowBox allocate cards to available columns instead of forcing
+        # a fixed width that can overflow the viewport on smaller windows.
+        card.set_size_request(220, 142)
+        card.set_hexpand(True)
         card.set_vexpand(False)
+        card.set_halign(Gtk.Align.FILL)
         card.set_valign(Gtk.Align.START)
 
         identity = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=11)
