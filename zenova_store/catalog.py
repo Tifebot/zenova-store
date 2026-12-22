@@ -1,9 +1,8 @@
-"""Read local AppStream metadata and the verified Zenova online test catalogue."""
+"""Read local AppStream metadata and the verified Tifebot Zenova catalogue."""
 from __future__ import annotations
 
 import gzip
 import json
-import os
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -30,11 +29,8 @@ CATALOG_GLOBS = (
     "/usr/share/metainfo/*.metainfo.xml",
     "/usr/share/appdata/*.appdata.xml",
 )
-ONLINE_RELEASE_API = (
-    "https://api.github.com/repos/Tifebot/zenova-store/releases/"
-    "tags/zenova-store-apps-test"
-)
-USER_AGENT = "Zenova-Store/0.1.4"
+ONLINE_CATALOGUES = ("Tifebot/zenova-store",)
+USER_AGENT = "Zenova-Store/0.1.5"
 
 
 def _text(element: ET.Element | None) -> str:
@@ -94,25 +90,31 @@ def iter_catalogue(paths: Iterable[Path] | None = None) -> Iterable[App]:
             continue
 
 
-def load_online_apps(timeout: int = 8) -> list[App]:
-    """Load the isolated prerelease catalogue; require GitHub's SHA-256 asset digest."""
+def load_online_apps(repository: str, timeout: int = 8) -> list[App]:
+    """Load one owner's prerelease catalogue and require verified package digests."""
+    if repository not in ONLINE_CATALOGUES:
+        raise ValueError(f"Untrusted Zenova catalogue source: {repository}")
+    release_url = (
+        f"https://api.github.com/repos/{repository}/releases/"
+        "tags/zenova-store-apps-test"
+    )
     request = urllib.request.Request(
-        ONLINE_RELEASE_API,
+        release_url,
         headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         release = json.loads(response.read(1024 * 1024 + 1))
     if len(json.dumps(release)) > 1024 * 1024:
-        raise ValueError("The Zenova online catalogue response is too large.")
+        raise ValueError(f"{repository}: catalogue release response is too large.")
     if release.get("draft") or not release.get("prerelease"):
-        raise ValueError("The Zenova test catalogue is not a prerelease.")
+        raise ValueError(f"{repository}: test catalogue is not a prerelease.")
     assets = {
         item.get("name"): item for item in release.get("assets", [])
         if isinstance(item, dict)
     }
     catalogue_asset = assets.get("catalog.json")
     if not catalogue_asset or not catalogue_asset.get("browser_download_url"):
-        raise ValueError("The test release does not contain catalog.json.")
+        raise ValueError(f"{repository}: release has no catalog.json.")
     checksums: dict[str, str] = {}
     checksum_asset = assets.get("SHA256SUMS")
     if checksum_asset and checksum_asset.get("browser_download_url"):
@@ -123,7 +125,7 @@ def load_online_apps(timeout: int = 8) -> list[App]:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             checksum_payload = response.read(32 * 1024 + 1)
         if len(checksum_payload) > 32 * 1024:
-            raise ValueError("The Zenova package checksum list exceeds the size limit.")
+            raise ValueError(f"{repository}: package checksum list exceeds the size limit.")
         for line in checksum_payload.decode("utf-8").splitlines():
             parts = line.split()
             if len(parts) == 2 and len(parts[0]) == 64:
@@ -135,10 +137,10 @@ def load_online_apps(timeout: int = 8) -> list[App]:
     with urllib.request.urlopen(request, timeout=timeout) as response:
         payload = response.read(256 * 1024 + 1)
     if len(payload) > 256 * 1024:
-        raise ValueError("The Zenova online catalogue exceeds the size limit.")
+        raise ValueError(f"{repository}: online catalogue exceeds the size limit.")
     catalogue = json.loads(payload)
     if catalogue.get("schema") != 1:
-        raise ValueError("Unsupported Zenova online catalogue schema.")
+        raise ValueError(f"{repository}: unsupported online catalogue schema.")
     result = []
     for item in catalogue.get("apps", [catalogue]):
         if not isinstance(item, dict):
@@ -178,33 +180,88 @@ def load_online_apps(timeout: int = 8) -> list[App]:
     return result
 
 
+def _merge_online_apps(feeds: Iterable[Iterable[App]]) -> list[App]:
+    """Keep the first verified copy of each app ID or package across all feeds."""
+    merged: list[App] = []
+    seen_ids: set[str] = set()
+    seen_packages: set[str] = set()
+    for feed in feeds:
+        for app in feed:
+            app_id = app.app_id.casefold().strip()
+            package = app.package.casefold().strip()
+            if (app_id and app_id in seen_ids) or (package and package in seen_packages):
+                continue
+            if app_id:
+                seen_ids.add(app_id)
+            if package:
+                seen_packages.add(package)
+            merged.append(app)
+    return merged
+
+
 def load_catalogue() -> tuple[list[App], str]:
-    """Merge local AppStream and the verified online feed, retaining feed errors."""
-    local = {app.app_id: app for app in iter_catalogue()}
-    error = ""
+    """Load Tifebot's verified online feed and merge local metadata without duplicates."""
+    local_apps = list(iter_catalogue())
+    unique_local: list[App] = []
+    seen_ids: set[str] = set()
+    seen_packages: set[str] = set()
+    for app in local_apps:
+        app_id = app.app_id.casefold().strip()
+        package = app.package.casefold().strip()
+        if (app_id and app_id in seen_ids) or (package and package in seen_packages):
+            continue
+        if app_id:
+            seen_ids.add(app_id)
+        if package:
+            seen_packages.add(package)
+        unique_local.append(app)
+
+    errors: list[str] = []
     try:
-        online = load_online_apps()
-        if not online:
-            error = "The online release contains no valid installable applications."
+        # Tifebot is the single source of installable applications.
+        online = _merge_online_apps([load_online_apps("Tifebot/zenova-store")])
     except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
         online = []
-        error = f"{type(exc).__name__}: {exc}"
+        errors.append(f"Tifebot/zenova-store: {type(exc).__name__}: {exc}")
 
-    # Local AppStream remains authoritative for display metadata. Online
-    # descriptors provide verified download URLs and versions for transactions.
+    if not online and not errors:
+        errors.append("Tifebot's online catalogue returned no valid installable applications.")
+
+    # Enrich matching local AppStream entries with the verified Tifebot
+    # download URL. Match case-insensitively by app ID OR package name so
+    # alternate metadata casing cannot create a second card for one app.
     for app in online:
-        if app.app_id in local:
-            existing = local[app.app_id]
-            local[app.app_id] = App(
-                existing.app_id, existing.name, existing.summary,
-                existing.package or app.package, existing.icon,
-                existing.categories or app.categories, app.version,
-                app.download_url, app.sha256,
-            )
-        else:
-            local[app.app_id] = app
+        app_id = app.app_id.casefold().strip()
+        package = app.package.casefold().strip()
+        match_index = next(
+            (
+                index for index, existing in enumerate(unique_local)
+                if (
+                    app_id and existing.app_id.casefold().strip() == app_id
+                ) or (
+                    package and existing.package.casefold().strip() == package
+                )
+            ),
+            None,
+        )
+        if match_index is None:
+            unique_local.append(app)
+            continue
 
-    return sorted(local.values(), key=lambda app: app.name.casefold()), error
+        existing = unique_local[match_index]
+        unique_local[match_index] = App(
+            app.app_id,
+            existing.name or app.name,
+            existing.summary or app.summary,
+            app.package,
+            existing.icon or app.icon,
+            existing.categories or app.categories,
+            app.version,
+            app.download_url,
+            app.sha256,
+        )
+
+    return sorted(unique_local, key=lambda app: app.name.casefold()), "; ".join(errors)
 
 
 def filter_apps(
@@ -227,6 +284,6 @@ def filter_apps(
 
 
 def search_apps(query: str = "", category: str = "") -> list[App]:
-    """Search local AppStream plus the separately verified Zenova online feed."""
+    """Search local AppStream plus both verified Zenova online feeds."""
     apps, _error = load_catalogue()
     return filter_apps(apps, query, category)

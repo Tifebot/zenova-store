@@ -129,38 +129,46 @@ scrolledwindow {
 }
 
 
-/* Compact application rows */
+/* Compact macOS App Store-inspired catalogue cards */
 .app-row {
-  min-height: 80px;
-  padding: 6px;
-  background: #1a202b;
-  border: 1px solid #343d4b;
-  border-radius: 11px;
+  min-height: 0;
+  min-width: 220px;
+  padding: 13px;
+  background: linear-gradient(145deg, #1b203b, #171b32);
+  border: 1px solid rgba(155, 155, 220, 0.16);
+  border-radius: 15px;
 }
 .app-row:hover {
-  background: #202938;
-  border-color: #58677d;
+  background: #202544;
+  border-color: rgba(145, 112, 255, 0.55);
 }
 .app-row-icon {
-  border-radius: 14px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 3px;
 }
 .app-row-name {
-  color: #f5f6f8;
-  font-weight: 650;
+  color: #f5f6ff;
+  font-weight: 700;
+  font-size: 13px;
 }
 .app-row-summary {
-  color: #bdc5d1;
+  color: #aeb5d5;
   font-size: 11px;
 }
 .app-row-category {
-  color: #929eaf;
+  color: #929bb8;
   font-size: 10px;
 }
 .app-row-button {
-  min-width: 52px;
-  min-height: 28px;
-  padding: 2px 8px;
-  border-radius: 8px;
+  min-width: 64px;
+  min-height: 29px;
+  padding: 3px 12px;
+  border-radius: 9px;
   font-size: 11px;
   font-weight: 650;
+}
+flowbox > flowboxchild {
+  padding: 3px;
+  min-height: 0;
 }

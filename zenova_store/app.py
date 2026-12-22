@@ -219,41 +219,6 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _build_discover_page(self) -> None:
         page = self._page_container()
-        hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
-        hero.add_css_class("store-hero")
-        hero.set_margin_bottom(0)
-        hero.set_size_request(-1, 136)
-        hero_copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        hero_copy.set_valign(Gtk.Align.CENTER)
-        hero_copy.set_margin_top(10)
-        hero_copy.set_margin_bottom(10)
-        hero_copy.set_margin_start(20)
-        welcome = Gtk.Label(label="WELCOME TO", xalign=0)
-        welcome.add_css_class("hero-eyebrow")
-        hero_copy.append(welcome)
-        hero_title = Gtk.Label(label="Zenova Store", xalign=0)
-        hero_title.add_css_class("hero-title")
-        hero_copy.append(hero_title)
-        hero_subtitle = Gtk.Label(
-            label="Your home for discovering great applications on Zenova OS.",
-            xalign=0, wrap=True,
-        )
-        hero_subtitle.add_css_class("hero-subtitle")
-        hero_copy.append(hero_subtitle)
-        explore = Gtk.Button(label="Explore apps  →")
-        explore.add_css_class("hero-action")
-        explore.set_halign(Gtk.Align.START)
-        explore.connect("clicked", lambda *_: self.search_entry.grab_focus())
-        hero_copy.append(explore)
-        hero.append(hero_copy)
-        hero_art = Gtk.Image.new_from_icon_name("system-software-install-symbolic")
-        hero_art.set_pixel_size(64)
-        hero_art.set_valign(Gtk.Align.CENTER)
-        hero_art.set_halign(Gtk.Align.CENTER)
-        hero_art.add_css_class("hero-art")
-        hero.append(hero_art)
-        page.append(hero)
-
         page.append(self._section_heading(
             "Discover apps",
             "Install new software available for Zenova OS.",
@@ -277,7 +242,11 @@ class StoreWindow(Adw.ApplicationWindow):
 
         self.results = Gtk.FlowBox()
         self.results.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.results.set_homogeneous(True)
+        self.results.set_homogeneous(False)
+        self.results.set_hexpand(True)
+        self.results.set_vexpand(True)
+        self.results.set_halign(Gtk.Align.FILL)
+        self.results.set_valign(Gtk.Align.FILL)
         self.results.set_min_children_per_line(1)
         self.results.set_max_children_per_line(3)
         self.results.set_row_spacing(14)
@@ -286,6 +255,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_hexpand(True)
         scroller.set_vexpand(True)
         scroller.set_child(self.results)
         page.append(scroller)
@@ -425,53 +395,76 @@ class StoreWindow(Adw.ApplicationWindow):
         while child := flow.get_first_child():
             flow.remove(child)
 
+    def _set_app_icon(self, image: Gtk.Image, app: App) -> None:
+        """Resolve AppStream/theme icons and desktop-entry icons without broken-image placeholders."""
+        icon_value = (app.icon or "").strip()
+        if icon_value and os.path.isfile(icon_value):
+            image.set_from_file(icon_value)
+            return
+
+        display = Gdk.Display.get_default()
+        theme = Gtk.IconTheme.get_for_display(display) if display else None
+        if icon_value and theme and theme.has_icon(icon_value):
+            image.set_from_icon_name(icon_value)
+            return
+
+        desktop_id = app.app_id if app.app_id.endswith(".desktop") else f"{app.app_id}.desktop"
+        desktop_app = Gio.DesktopAppInfo.new(desktop_id)
+        if desktop_app is not None and desktop_app.get_icon() is not None:
+            image.set_from_gicon(desktop_app.get_icon())
+            return
+
+        # A deliberate, always-available fallback is better than GTK's missing-image icon.
+        image.set_from_icon_name("application-x-executable-symbolic")
+
     def _app_card(self, app: App) -> Gtk.Widget:
-        """Build a compact, responsive Store row with clear app actions."""
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        row.add_css_class("app-row")
-        row.set_size_request(280, 80)
-        row.set_hexpand(True)
-        row.set_valign(Gtk.Align.CENTER)
+        """Build a compact App Store-style card with consistent sizing and actions."""
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.add_css_class("app-row")
+        # Let FlowBox allocate cards to available columns instead of forcing
+        # a fixed width that can overflow the viewport on smaller windows.
+        card.set_size_request(220, 142)
+        card.set_hexpand(True)
+        card.set_vexpand(False)
+        card.set_halign(Gtk.Align.FILL)
+        card.set_valign(Gtk.Align.START)
 
-        icon_name = app.icon if app.icon and "/" not in app.icon else "application-x-executable"
-        icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(64)
-        icon.set_size_request(64, 64)
+        identity = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=11)
+        identity.set_hexpand(True)
+        icon = Gtk.Image()
+        icon.set_pixel_size(56)
+        icon.set_size_request(56, 56)
         icon.add_css_class("app-row-icon")
-        row.append(icon)
+        self._set_app_icon(icon, app)
+        identity.append(icon)
 
-        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         labels.set_hexpand(True)
         labels.set_valign(Gtk.Align.CENTER)
-
         name = Gtk.Label(label=app.name, xalign=0)
         name.add_css_class("app-row-name")
         name.set_ellipsize(Pango.EllipsizeMode.END)
         name.set_single_line_mode(True)
         labels.append(name)
-
-        summary = Gtk.Label(
-            label=app.summary or "No description available.",
-            xalign=0,
-        )
+        summary = Gtk.Label(label=app.summary or "No description available.", xalign=0)
         summary.add_css_class("app-row-summary")
         summary.set_ellipsize(Pango.EllipsizeMode.END)
         summary.set_single_line_mode(True)
         labels.append(summary)
-
         category = Gtk.Label(
-            label=app.categories[0] if app.categories else "Applications",
-            xalign=0,
+            label=app.categories[0] if app.categories else "Applications", xalign=0
         )
         category.add_css_class("app-row-category")
         category.set_ellipsize(Pango.EllipsizeMode.END)
         category.set_single_line_mode(True)
         labels.append(category)
-        row.append(labels)
+        identity.append(labels)
+        card.append(identity)
 
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
         details = Gtk.Button(label="Details")
-        details.set_size_request(58, 30)
+        details.set_hexpand(True)
+        details.add_css_class("app-row-button")
         details.connect("clicked", self._show_details, app)
         actions.append(details)
 
@@ -487,11 +480,9 @@ class StoreWindow(Adw.ApplicationWindow):
             action = None
         if action is not None:
             action.add_css_class("app-row-button")
-            action.set_size_request(54, 30)
             actions.append(action)
-
-        row.append(actions)
-        return row
+        card.append(actions)
+        return card
 
     def _open_app(self, _button: Gtk.Button, app: App) -> None:
         """Launch an installed application through its registered desktop entry."""
@@ -514,8 +505,8 @@ class StoreWindow(Adw.ApplicationWindow):
         ]
         if self._catalogue_error:
             self.catalogue_status.set_text(
-                f"Online catalogue unavailable: {self._catalogue_error}. "
-                f"Showing {len(apps)} locally available matches."
+                f"Some catalogues unavailable: {self._catalogue_error}. "
+                f"Showing {len(apps)} available matches."
             )
         elif self._active_category:
             self.catalogue_status.set_text(
@@ -533,7 +524,7 @@ class StoreWindow(Adw.ApplicationWindow):
             icon.set_pixel_size(40)
             empty.append(icon)
             empty_message = (
-                "The online catalogue could not be loaded. Check your connection and retry."
+                "No online catalogue entries could be loaded. Check your connection and retry."
                 if self._catalogue_error else
                 "No matching applications found"
             )
@@ -719,10 +710,9 @@ class StoreWindow(Adw.ApplicationWindow):
         )
         details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         details.set_margin_top(8)
-        app_icon = Gtk.Image.new_from_icon_name(
-            app.icon if app.icon and "/" not in app.icon else "application-x-executable"
-        )
+        app_icon = Gtk.Image()
         app_icon.set_pixel_size(64)
+        self._set_app_icon(app_icon, app)
         app_icon.set_halign(Gtk.Align.START)
         details.append(app_icon)
 
