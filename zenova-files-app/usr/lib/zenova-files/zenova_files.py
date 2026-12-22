@@ -203,7 +203,7 @@ class FilesWindow(Adw.ApplicationWindow):
             self.message(f"Could not move item to Trash: {exc}")
 
 def main():
-    app = Adw.Application(application_id=APP_ID)
+    app = Adw.Application(application_id="name.zenova.Files")
     app.connect("activate", lambda a: (a.get_active_window() or FilesWindow(a)).present())
     return app.run(None)
 

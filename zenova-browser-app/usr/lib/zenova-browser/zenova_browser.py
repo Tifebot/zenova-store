@@ -206,7 +206,7 @@ class BrowserWindow(Adw.ApplicationWindow):
         return True
 
 def main():
-    app = Adw.Application(application_id=APP_ID)
+    app = Adw.Application(application_id="name.zenova.Browser")
     app.connect("activate", lambda a: (a.get_active_window() or BrowserWindow(a)).present())
     return app.run(None)
 
