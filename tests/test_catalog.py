@@ -85,40 +85,66 @@ class CatalogueTests(unittest.TestCase):
         ])
         self.assertEqual(merged[0].download_url, primary.download_url)
 
-    def test_load_catalogue_fetches_both_owners_and_keeps_partial_results(self) -> None:
-        tifebot_app = App(
+    def test_load_catalogue_fetches_only_tifebot_and_keeps_unique_apps(self) -> None:
+        first_app = App(
             "name.zenova.Notes", "Zenova Notes", "Notes", "zenova-notes",
             version="1.0", download_url="https://tifebot.invalid/notes.deb",
             sha256="a" * 64,
         )
-        isaacog_app = App(
-            "name.zenova.Reader", "Zenova Reader", "Reader", "zenova-reader",
-            version="1.0", download_url="https://isaacog.invalid/reader.deb",
+        duplicate_id = App(
+            "NAME.ZENOVA.NOTES", "Duplicate Notes", "Duplicate", "zenova-notes-copy",
+            version="1.0", download_url="https://tifebot.invalid/duplicate.deb",
             sha256="b" * 64,
         )
-        with patch("zenova_store.catalog.iter_catalogue", return_value=[]), \
-             patch("zenova_store.catalog.load_online_apps",
-                   side_effect=[[tifebot_app], [isaacog_app]]) as loader:
-            apps, error = load_catalogue()
-        self.assertEqual(loader.call_args_list[0].args[0], "Tifebot/zenova-store")
-        self.assertEqual(loader.call_args_list[1].args[0], "Isaacog12/zenova-store")
-        self.assertEqual({app.app_id for app in apps}, {
-            "name.zenova.Notes", "name.zenova.Reader",
-        })
-        self.assertEqual(error, "")
-
-    def test_load_catalogue_reports_missing_source_without_dropping_other_feed(self) -> None:
-        working_app = App(
-            "name.zenova.Notes", "Zenova Notes", "Notes", "zenova-notes",
-            version="1.0", download_url="https://tifebot.invalid/notes.deb",
-            sha256="a" * 64,
+        duplicate_package = App(
+            "name.zenova.Other", "Other Notes", "Same package", "ZENOVA-NOTES",
+            version="1.0", download_url="https://tifebot.invalid/other.deb",
+            sha256="c" * 64,
+        )
+        unique_app = App(
+            "name.zenova.Reader", "Zenova Reader", "Reader", "zenova-reader",
+            version="1.0", download_url="https://tifebot.invalid/reader.deb",
+            sha256="d" * 64,
         )
         with patch("zenova_store.catalog.iter_catalogue", return_value=[]), \
              patch("zenova_store.catalog.load_online_apps",
-                   side_effect=[[working_app], OSError("no release")]):
+                   return_value=[first_app, duplicate_id, duplicate_package, unique_app]) as loader:
             apps, error = load_catalogue()
-        self.assertEqual([app.app_id for app in apps], ["name.zenova.Notes"])
-        self.assertIn("Isaacog12/zenova-store", error)
+        loader.assert_called_once_with("Tifebot/zenova-store")
+        self.assertEqual(
+            [app.app_id for app in apps],
+            ["name.zenova.Notes", "name.zenova.Reader"],
+        )
+        self.assertEqual(error, "")
+
+    def test_load_catalogue_merges_local_metadata_by_package_without_duplicates(self) -> None:
+        local_app = App(
+            "NAME.ZENOVA.NOTES", "Local Notes Name", "Local summary",
+            "ZENOVA-NOTES", icon="notes-symbolic", categories=("Utility",),
+        )
+        online_app = App(
+            "name.zenova.Notes", "Zenova Notes", "Online summary",
+            "zenova-notes", version="2.0",
+            download_url="https://tifebot.invalid/notes.deb", sha256="a" * 64,
+        )
+        with patch("zenova_store.catalog.iter_catalogue", return_value=[local_app]), \
+             patch("zenova_store.catalog.load_online_apps", return_value=[online_app]):
+            apps, error = load_catalogue()
+        self.assertEqual(len(apps), 1)
+        self.assertEqual(apps[0].name, "Local Notes Name")
+        self.assertEqual(apps[0].package, "zenova-notes")
+        self.assertEqual(apps[0].download_url, online_app.download_url)
+        self.assertEqual(apps[0].version, "2.0")
+        self.assertEqual(error, "")
+
+    def test_load_catalogue_reports_tifebot_failure(self) -> None:
+        with patch("zenova_store.catalog.iter_catalogue", return_value=[]), \
+             patch("zenova_store.catalog.load_online_apps",
+                   side_effect=OSError("no release")) as loader:
+            apps, error = load_catalogue()
+        loader.assert_called_once_with("Tifebot/zenova-store")
+        self.assertEqual(apps, [])
+        self.assertIn("Tifebot/zenova-store", error)
         self.assertIn("no release", error)
 
 
