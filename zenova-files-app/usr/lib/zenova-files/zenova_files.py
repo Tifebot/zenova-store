@@ -22,6 +22,21 @@ def human_size(size: int) -> str:
 def open_path(path: Path) -> None:
     Gio.AppInfo.launch_default_for_uri(path.as_uri(), None)
 
+def copy_or_move(source: Path, destination: Path, move: bool = False) -> Path:
+    source = source.resolve(strict=True)
+    destination = destination.resolve()
+    if source == destination or destination.exists():
+        raise FileExistsError("The destination already exists or is the source itself.")
+    if source.is_dir() and destination.is_relative_to(source):
+        raise ValueError("A folder cannot be copied or moved inside itself.")
+    if move:
+        shutil.move(str(source), str(destination))
+    elif source.is_dir():
+        shutil.copytree(source, destination, symlinks=True)
+    else:
+        shutil.copy2(source, destination, follow_symlinks=False)
+    return destination
+
 class FilesWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Zenova Files", default_width=1080, default_height=700)
@@ -169,19 +184,9 @@ class FilesWindow(Adw.ApplicationWindow):
         source, move = self.clipboard
         target = self.current / source.name
         try:
-            if source.resolve() == self.current.resolve() or source.resolve() == target.resolve():
-                self.message("Cannot paste an item into itself.")
-                return
-            if target.exists():
-                self.message(f"An item named {target.name} already exists.")
-                return
+            copy_or_move(source, target, move=move)
             if move:
-                shutil.move(str(source), str(target))
                 self.clipboard = None
-            elif source.is_dir():
-                shutil.copytree(source, target)
-            else:
-                shutil.copy2(source, target)
             self.render()
         except OSError as exc:
             self.message(f"Paste failed: {exc}")

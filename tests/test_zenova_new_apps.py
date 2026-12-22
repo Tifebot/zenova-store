@@ -37,6 +37,34 @@ class NewZenovaAppTests(unittest.TestCase):
         self.assertEqual(files_core.human_size(0), "0 B")
         self.assertEqual(files_core.human_size(1024), "1.0 KB")
 
+    def test_copy_file_refuses_overwrite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.txt"
+            target = root / "target.txt"
+            source.write_text("source")
+            target.write_text("keep")
+            with self.assertRaises(FileExistsError):
+                files_core.copy_or_move(source, target)
+            self.assertEqual(target.read_text(), "keep")
+
+    def test_copy_folder_cannot_nest_inside_itself(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "folder"
+            source.mkdir()
+            (source / "item.txt").write_text("content")
+            with self.assertRaises(ValueError):
+                files_core.copy_or_move(source, source / "nested" / "copy")
+
+    def test_move_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source.txt"
+            target = Path(directory) / "target.txt"
+            source.write_text("content")
+            files_core.copy_or_move(source, target, move=True)
+            self.assertFalse(source.exists())
+            self.assertEqual(target.read_text(), "content")
+
     def test_browser_address_normalisation(self):
         self.assertEqual(browser_core.normalise_address("example.com"), "https://example.com")
         self.assertEqual(browser_core.normalise_address("hello world"), "https://duckduckgo.com/?q=hello%20world")
