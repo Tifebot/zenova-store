@@ -1,4 +1,4 @@
-"""Read local AppStream metadata and verified Zenova catalogues from both owners."""
+"""Read local AppStream metadata and the verified Tifebot Zenova catalogue."""
 from __future__ import annotations
 
 import gzip
@@ -29,10 +29,7 @@ CATALOG_GLOBS = (
     "/usr/share/metainfo/*.metainfo.xml",
     "/usr/share/appdata/*.appdata.xml",
 )
-ONLINE_CATALOGUES = (
-    "Tifebot/zenova-store",
-    "Isaacog12/zenova-store",
-)
+ONLINE_CATALOGUES = ("Tifebot/zenova-store",)
 USER_AGENT = "Zenova-Store/0.1.5"
 
 
@@ -203,37 +200,68 @@ def _merge_online_apps(feeds: Iterable[Iterable[App]]) -> list[App]:
 
 
 def load_catalogue() -> tuple[list[App], str]:
-    """Merge local AppStream and both verified online feeds without duplicates."""
-    local = {app.app_id: app for app in iter_catalogue()}
-    online_feeds: list[list[App]] = []
+    """Load Tifebot's verified online feed and merge local metadata without duplicates."""
+    local_apps = list(iter_catalogue())
+    unique_local: list[App] = []
+    seen_ids: set[str] = set()
+    seen_packages: set[str] = set()
+    for app in local_apps:
+        app_id = app.app_id.casefold().strip()
+        package = app.package.casefold().strip()
+        if (app_id and app_id in seen_ids) or (package and package in seen_packages):
+            continue
+        if app_id:
+            seen_ids.add(app_id)
+        if package:
+            seen_packages.add(package)
+        unique_local.append(app)
+
     errors: list[str] = []
-    for repository in ONLINE_CATALOGUES:
-        try:
-            feed = load_online_apps(repository)
-            online_feeds.append(feed)
-        except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
-            errors.append(f"{repository}: {type(exc).__name__}: {exc}")
+    try:
+        # Tifebot is the single source of installable applications.
+        online = _merge_online_apps([load_online_apps("Tifebot/zenova-store")])
+    except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
+        online = []
+        errors.append(f"Tifebot/zenova-store: {type(exc).__name__}: {exc}")
 
-    online = _merge_online_apps(online_feeds)
     if not online and not errors:
-        errors.append("Both online catalogues returned no valid installable applications.")
+        errors.append("Tifebot's online catalogue returned no valid installable applications.")
 
-    # Keep the first verified online copy (Tifebot first) when repositories
-    # publish the same app. Local AppStream remains authoritative for display
-    # metadata, while the online descriptor supplies its verified package URL.
+    # Enrich matching local AppStream entries with the verified Tifebot
+    # download URL. Match case-insensitively by app ID OR package name so
+    # alternate metadata casing cannot create a second card for one app.
     for app in online:
-        if app.app_id in local:
-            existing = local[app.app_id]
-            local[app.app_id] = App(
-                existing.app_id, existing.name, existing.summary,
-                existing.package or app.package, existing.icon,
-                existing.categories or app.categories, app.version,
-                app.download_url, app.sha256,
-            )
-        else:
-            local[app.app_id] = app
+        app_id = app.app_id.casefold().strip()
+        package = app.package.casefold().strip()
+        match_index = next(
+            (
+                index for index, existing in enumerate(unique_local)
+                if (
+                    app_id and existing.app_id.casefold().strip() == app_id
+                ) or (
+                    package and existing.package.casefold().strip() == package
+                )
+            ),
+            None,
+        )
+        if match_index is None:
+            unique_local.append(app)
+            continue
 
-    return sorted(local.values(), key=lambda app: app.name.casefold()), "; ".join(errors)
+        existing = unique_local[match_index]
+        unique_local[match_index] = App(
+            app.app_id,
+            existing.name or app.name,
+            existing.summary or app.summary,
+            app.package,
+            existing.icon or app.icon,
+            existing.categories or app.categories,
+            app.version,
+            app.download_url,
+            app.sha256,
+        )
+
+    return sorted(unique_local, key=lambda app: app.name.casefold()), "; ".join(errors)
 
 
 def filter_apps(
