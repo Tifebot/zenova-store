@@ -1,9 +1,8 @@
-"""Read local AppStream metadata and the verified Zenova online test catalogue."""
+"""Read local AppStream metadata and verified Zenova catalogues from both owners."""
 from __future__ import annotations
 
 import gzip
 import json
-import os
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -30,11 +29,11 @@ CATALOG_GLOBS = (
     "/usr/share/metainfo/*.metainfo.xml",
     "/usr/share/appdata/*.appdata.xml",
 )
-ONLINE_RELEASE_API = (
-    "https://api.github.com/repos/Tifebot/zenova-store/releases/"
-    "tags/zenova-store-apps-test"
+ONLINE_CATALOGUES = (
+    "Tifebot/zenova-store",
+    "Isaacog12/zenova-store",
 )
-USER_AGENT = "Zenova-Store/0.1.4"
+USER_AGENT = "Zenova-Store/0.1.5"
 
 
 def _text(element: ET.Element | None) -> str:
@@ -94,25 +93,31 @@ def iter_catalogue(paths: Iterable[Path] | None = None) -> Iterable[App]:
             continue
 
 
-def load_online_apps(timeout: int = 8) -> list[App]:
-    """Load the isolated prerelease catalogue; require GitHub's SHA-256 asset digest."""
+def load_online_apps(repository: str, timeout: int = 8) -> list[App]:
+    """Load one owner's prerelease catalogue and require verified package digests."""
+    if repository not in ONLINE_CATALOGUES:
+        raise ValueError(f"Untrusted Zenova catalogue source: {repository}")
+    release_url = (
+        f"https://api.github.com/repos/{repository}/releases/"
+        "tags/zenova-store-apps-test"
+    )
     request = urllib.request.Request(
-        ONLINE_RELEASE_API,
+        release_url,
         headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         release = json.loads(response.read(1024 * 1024 + 1))
     if len(json.dumps(release)) > 1024 * 1024:
-        raise ValueError("The Zenova online catalogue response is too large.")
+        raise ValueError(f"{repository}: catalogue release response is too large.")
     if release.get("draft") or not release.get("prerelease"):
-        raise ValueError("The Zenova test catalogue is not a prerelease.")
+        raise ValueError(f"{repository}: test catalogue is not a prerelease.")
     assets = {
         item.get("name"): item for item in release.get("assets", [])
         if isinstance(item, dict)
     }
     catalogue_asset = assets.get("catalog.json")
     if not catalogue_asset or not catalogue_asset.get("browser_download_url"):
-        raise ValueError("The test release does not contain catalog.json.")
+        raise ValueError(f"{repository}: release has no catalog.json.")
     checksums: dict[str, str] = {}
     checksum_asset = assets.get("SHA256SUMS")
     if checksum_asset and checksum_asset.get("browser_download_url"):
@@ -123,7 +128,7 @@ def load_online_apps(timeout: int = 8) -> list[App]:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             checksum_payload = response.read(32 * 1024 + 1)
         if len(checksum_payload) > 32 * 1024:
-            raise ValueError("The Zenova package checksum list exceeds the size limit.")
+            raise ValueError(f"{repository}: package checksum list exceeds the size limit.")
         for line in checksum_payload.decode("utf-8").splitlines():
             parts = line.split()
             if len(parts) == 2 and len(parts[0]) == 64:
@@ -135,10 +140,10 @@ def load_online_apps(timeout: int = 8) -> list[App]:
     with urllib.request.urlopen(request, timeout=timeout) as response:
         payload = response.read(256 * 1024 + 1)
     if len(payload) > 256 * 1024:
-        raise ValueError("The Zenova online catalogue exceeds the size limit.")
+        raise ValueError(f"{repository}: online catalogue exceeds the size limit.")
     catalogue = json.loads(payload)
     if catalogue.get("schema") != 1:
-        raise ValueError("Unsupported Zenova online catalogue schema.")
+        raise ValueError(f"{repository}: unsupported online catalogue schema.")
     result = []
     for item in catalogue.get("apps", [catalogue]):
         if not isinstance(item, dict):
@@ -178,20 +183,44 @@ def load_online_apps(timeout: int = 8) -> list[App]:
     return result
 
 
-def load_catalogue() -> tuple[list[App], str]:
-    """Merge local AppStream and the verified online feed, retaining feed errors."""
-    local = {app.app_id: app for app in iter_catalogue()}
-    error = ""
-    try:
-        online = load_online_apps()
-        if not online:
-            error = "The online release contains no valid installable applications."
-    except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
-        online = []
-        error = f"{type(exc).__name__}: {exc}"
+def _merge_online_apps(feeds: Iterable[Iterable[App]]) -> list[App]:
+    """Keep the first verified copy of each app ID or package across all feeds."""
+    merged: list[App] = []
+    seen_ids: set[str] = set()
+    seen_packages: set[str] = set()
+    for feed in feeds:
+        for app in feed:
+            app_id = app.app_id.casefold().strip()
+            package = app.package.casefold().strip()
+            if (app_id and app_id in seen_ids) or (package and package in seen_packages):
+                continue
+            if app_id:
+                seen_ids.add(app_id)
+            if package:
+                seen_packages.add(package)
+            merged.append(app)
+    return merged
 
-    # Local AppStream remains authoritative for display metadata. Online
-    # descriptors provide verified download URLs and versions for transactions.
+
+def load_catalogue() -> tuple[list[App], str]:
+    """Merge local AppStream and both verified online feeds without duplicates."""
+    local = {app.app_id: app for app in iter_catalogue()}
+    online_feeds: list[list[App]] = []
+    errors: list[str] = []
+    for repository in ONLINE_CATALOGUES:
+        try:
+            feed = load_online_apps(repository)
+            online_feeds.append(feed)
+        except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
+            errors.append(f"{repository}: {type(exc).__name__}: {exc}")
+
+    online = _merge_online_apps(online_feeds)
+    if not online and not errors:
+        errors.append("Both online catalogues returned no valid installable applications.")
+
+    # Keep the first verified online copy (Tifebot first) when repositories
+    # publish the same app. Local AppStream remains authoritative for display
+    # metadata, while the online descriptor supplies its verified package URL.
     for app in online:
         if app.app_id in local:
             existing = local[app.app_id]
@@ -204,7 +233,7 @@ def load_catalogue() -> tuple[list[App], str]:
         else:
             local[app.app_id] = app
 
-    return sorted(local.values(), key=lambda app: app.name.casefold()), error
+    return sorted(local.values(), key=lambda app: app.name.casefold()), "; ".join(errors)
 
 
 def filter_apps(
@@ -227,6 +256,6 @@ def filter_apps(
 
 
 def search_apps(query: str = "", category: str = "") -> list[App]:
-    """Search local AppStream plus the separately verified Zenova online feed."""
+    """Search local AppStream plus both verified Zenova online feeds."""
     apps, _error = load_catalogue()
     return filter_apps(apps, query, category)
