@@ -132,7 +132,7 @@ scrolledwindow {
 /* Compact macOS App Store-inspired catalogue cards */
 .app-row {
   min-height: 0;
-  min-width: 250px;
+  min-width: 220px;
   padding: 13px;
   background: linear-gradient(145deg, #1b203b, #171b32);
   border: 1px solid rgba(155, 155, 220, 0.16);
