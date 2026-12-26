@@ -24,6 +24,7 @@ NAV_ITEMS = (
     ("Categories", "view-grid-symbolic"),
     ("Installed", "emblem-ok-symbolic"),
     ("Updates", "software-update-available-symbolic"),
+    ("Installers", "drive-harddisk-symbolic"),
 )
 
 
@@ -123,6 +124,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self._build_categories_page()
         self._build_installed_page()
         self._build_updates_page()
+        self._build_installers_page()
         self.detail_scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.stack.add_named(self.detail_scroller, "detail")
 
@@ -317,6 +319,52 @@ class StoreWindow(Adw.ApplicationWindow):
         scroller.set_child(clamp)
         page.append(scroller)
         self.stack.add_named(page, "updates")
+
+    def _build_installers_page(self) -> None:
+        page = self._page_container()
+        page.append(self._section_heading(
+            "Zenova Setup",
+            "Download the latest bootable Zenova installer, create a USB drive, then boot from it to install Zenova.",
+        ))
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        card.add_css_class("app-row")
+        card.set_margin_top(12)
+        card.set_margin_bottom(12)
+        title = Gtk.Label(label="Zenova OS — Bootable installer", xalign=0)
+        title.add_css_class("title-2")
+        card.append(title)
+        description = Gtk.Label(
+            label="This is a complete live ISO, not a desktop .deb package. Writing it to a USB drive erases the USB contents. The installer lets you choose the target disk when you boot from the USB.",
+            xalign=0, wrap=True,
+        )
+        description.add_css_class("dim-label")
+        card.append(description)
+        download = Gtk.Button(label="Download latest ISO")
+        download.add_css_class("suggested-action")
+        download.set_halign(Gtk.Align.START)
+        download.connect(
+            "clicked", lambda *_: Gio.AppInfo.launch_default_for_uri(
+                "https://github.com/Tifebot/zenova-os/releases/latest/download/zenova-production.iso", None
+            )
+        )
+        card.append(download)
+        checksum = Gtk.Button(label="Download SHA-256 checksums")
+        checksum.add_css_class("flat")
+        checksum.set_halign(Gtk.Align.START)
+        checksum.connect(
+            "clicked", lambda *_: Gio.AppInfo.launch_default_for_uri(
+                "https://github.com/Tifebot/zenova-os/releases/latest/download/SHA256SUMS", None
+            )
+        )
+        card.append(checksum)
+        page.append(card)
+        note = Gtk.Label(
+            label="If the download link is not available yet, the ISO release has not been published. It will appear after a successful production ISO build.",
+            xalign=0, wrap=True,
+        )
+        note.add_css_class("dim-label")
+        page.append(note)
+        self.stack.add_named(page, "installers")
 
     def _navigation_toggled(self, button: Gtk.ToggleButton, page: str) -> None:
         if not button.get_active():
